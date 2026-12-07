@@ -16,7 +16,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, ssl:
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' }, contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'https:'], connectSrc: ["'self'", SITE_ORIGIN] } } }));
-app.use(cors({ origin: SITE_ORIGIN, credentials: true, methods: ['GET','POST','PUT','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','X-CSRF-Token'] }));
+app.use(cors({ origin: SITE_ORIGIN, credentials: true, methods: ['GET','POST','PUT','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','X-CSRF-Token','X-Setup-Token'] }));
 app.use(express.json({ limit: '256kb' }));
 
 const authLimiter = rateLimit({ windowMs: 15*60*1000, limit: 10, standardHeaders: true, legacyHeaders: false });
@@ -62,6 +62,7 @@ app.get('/api/setup-status', async (req,res) => {
 });
 app.post('/api/setup', setupLimiter, async (req,res,next) => {
   try {
+    if (req.get('origin')!==SITE_ORIGIN || !process.env.ADMIN_SETUP_TOKEN || !safeEqual(req.get('x-setup-token'),process.env.ADMIN_SETUP_TOKEN)) return res.status(403).json({error:'Invalid setup authorization'});
     const {username,password}=req.body||{};
     if (typeof username!=='string' || !/^[a-zA-Z0-9_.-]{3,40}$/.test(username)) return res.status(400).json({error:'Username must be 3–40 safe characters'});
     if (typeof password!=='string' || password.length<12 || password.length>128) return res.status(400).json({error:'Password must be 12–128 characters'});
